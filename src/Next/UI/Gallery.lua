@@ -6,7 +6,7 @@
 local ui = LoadModule("Next/UI/Ui")
 
 local gallery = { }
-local values = { name = "", search = "Spark", level = 20, quality = 35, tab = "one", skill = "fireball", isOn = true, isOff = false, isOpen = true, split = 0.5 }
+local values = { name = "", search = "Spark", level = 20, quality = 35, tab = "one", skill = "fireball", isOn = true, isOff = false, isOpen = true, split = 0.5, width = 200 }
 gallery.values = values
 
 local tabs = { { id = "one", label = "First" }, { id = "two", label = "Second" }, { id = "three", label = "Third", disabled = true } }
@@ -27,6 +27,27 @@ local function group(title, content)
 	end)
 end
 
+local stats = { { "Life", "2,450" }, { "Mana", "1,120" }, { }, { "Armour", "8,300" }, { "Evasion", "640" } }
+local function drawSeparators()
+	ui.notice("A notice has a stripe next to all of its lines, so that it is clear where it ends and where the next one starts, also when it is a long one.")
+	ui.notice("This is another one.", { colour = "warning" })
+	ui.row({ stretch = true }, function()
+		ui.column({ width = values.width, padding = "sm", background = "page" }, function()
+			for _, stat in ipairs(stats) do
+				if stat[1] then
+					ui.row({ gap = "md" }, function()
+						ui.text(stat[1], { grow = 1, min = 40 })
+						ui.text(stat[2], { align = "right", hasDetails = stat[1] == "Life" })
+					end)
+				else
+					ui.separator("group")
+				end
+			end
+		end)
+		values.width = ui.resizer("resizer", values.width, { min = 160, max = 260 })
+	end)
+end
+
 -- A label with a control next to it, or above it when there is no space
 local function field(label, content)
 	ui.row({ gap = "md", wrap = true }, function()
@@ -42,6 +63,12 @@ local function drawButtons()
 		end
 		ui.button("normal", "Normal", { hint = "A hint appears when the cursor stays on a control for a moment." })
 		ui.button("quiet", "Quiet", { kind = "quiet" })
+		ui.separator("group")
+		ui.button("tooltip", "Tooltip", { tooltip = function(target)
+			target:Clear()
+			target:AddLine(16, "The same box as everywhere else in PoB,")
+			target:AddLine(16, "for what needs more than a hint.")
+		end })
 		ui.button("icon", "With icon", { icon = "plus" })
 		ui.button("off", "Disabled", { disabled = true })
 	end)
@@ -88,6 +115,7 @@ function gallery.draw(viewPort, inputEvents, actions)
 			ui.row({ gap = "md", wrap = true }, function()
 				group("Buttons and choices", drawButtons)
 				group("Fields", drawFields)
+				group("Notices, separators and an edge that can be moved", drawSeparators)
 			end)
 			values.isOpen = ui.section("section", "Section with a table of 1000 rows", values.isOpen, { note = "of which only the visible ones are drawn" })
 			if values.isOpen then

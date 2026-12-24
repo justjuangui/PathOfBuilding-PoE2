@@ -8,6 +8,7 @@
 -- wrap: a row continues on a new line when its children don't fit at their smallest width.
 -- height: fixed height. gap, padding: space between and around the children.
 -- fill: take the remaining height of a column. scroll: the content may be taller than the node.
+-- maxHeight: as tall as its content, up to this.
 -- Leaves have measure(width), which returns the width and height they need.
 --
 local ipairs = ipairs
@@ -148,7 +149,7 @@ resolve = function(node, width)
 		end
 	end
 	node.contentHeight = content
-	node.h = node.height or (node.scroll and node.minHeight) or content + node.padding * 2
+	node.h = node.height or (node.scroll and node.minHeight) or m_min(content + node.padding * 2, node.maxHeight or m_huge)
 end
 
 local function place(node, x, y, height)

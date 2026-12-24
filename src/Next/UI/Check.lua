@@ -146,6 +146,25 @@ return function()
 		release()
 		expect("splitter limit", values.split, 0.25)
 
+		moveTo("resizer")
+		press()
+		cursor[1] = cursor[1] + 30
+		frame()
+		release()
+		expect("resizer", values.width, 230)
+		moveTo("resizer")
+		frame({ { type = "KeyDown", key = "LEFTBUTTON", isDouble = true } })
+		release()
+		expect("resizer after a double click", values.width, 160)
+		moveTo("resizer")
+		launch.uiCursor.shape = nil
+		frame()
+		expect("cursor over the resizer", launch.uiCursor.shape, "resize")
+		moveTo("normal")
+		launch.uiCursor.shape = nil
+		frame()
+		expect("cursor next to it", launch.uiCursor.shape, nil)
+
 		local before = ui.getArea("table rows scrollbar").y
 		moveTo("table rows scrollbar")
 		press()

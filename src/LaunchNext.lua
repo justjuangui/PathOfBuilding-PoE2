@@ -149,7 +149,7 @@ end
 
 local onFrame, onKeyDown, onKeyUp, onChar = launch.OnFrame, launch.OnKeyDown, launch.OnKeyUp, launch.OnChar
 
-function launch:OnFrame()
+local function drawFrame(self)
 	local build = view and not self.promptMsg and getBuild()
 	if not build then
 		close()
@@ -181,6 +181,13 @@ function launch:OnFrame()
 	if errMsg then
 		close()
 		self:ShowErrMsg("In a screen of Next: %s", errMsg)
+	end
+end
+
+function launch:OnFrame()
+	drawFrame(self)
+	if self.uiCursor then
+		self.uiCursor.endFrame()
 	end
 end
 

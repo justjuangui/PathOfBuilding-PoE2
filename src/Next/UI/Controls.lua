@@ -47,6 +47,7 @@ return function(ui)
 	end
 
 	-- kind: from the theme. icon: before the label. selected: it is what is shown at the moment.
+	-- keepsLabel: never narrower than its label, so that a row that wraps continues on the next line instead of shortening it.
 	---@param id string
 	---@param label string? Without one, give it a hint
 	---@return boolean clicked
@@ -57,6 +58,9 @@ return function(ui)
 		props.gap = "sm"
 		props.background = props.selected and "selected" or not props.disabled and look.background or look.background and "row"
 		props.hoverBackground = look.hover
+		if props.keepsLabel then
+			props.min = ui.getTextWidth(theme.text.body, label) + 1 + theme.space[props.padding] * 2 + (props.icon and theme.icon + theme.space.sm or 0)
+		end
 		local colour = props.disabled and "disabled" or props.selected and "text" or look.text
 		return ui.clickable(id, props, function()
 			if props.icon then
@@ -102,9 +106,11 @@ return function(ui)
 	end
 
 	-- A choice between a few options that all stay visible. LEFT and RIGHT change it when it has the focus.
+	-- isEven: the options share the whole width.
 	---@param id string
-	---@param options { id: string, label: string, disabled: boolean? }[]
-	---@param selected string
+	---@param options { id: string, label: string, disabled: boolean?, hint: string? }[]
+	---@param selected string?
+	---@param props { isEven: boolean? }?
 	---@return string selected
 	function ui.tabs(id, options, selected, props)
 		props = props or { }
@@ -113,7 +119,11 @@ return function(ui)
 		ui.row(props, function()
 			for index, option in ipairs(options) do
 				local optionId = id .. " " .. option.id
-				if ui.button(optionId, option.label, { selected = option.id == selected, disabled = option.disabled, hint = option.hint }) then
+				local look = { selected = option.id == selected, disabled = option.disabled, hint = option.hint }
+				if props.isEven then
+					look.grow, look.keepsLabel, look.padding = 1, true, "sm"
+				end
+				if ui.button(optionId, option.label, look) then
 					selected = option.id
 				elseif ui.isFocused(optionId) then
 					local other = ui.takeKey("LEFT") and options[index - 1] or ui.takeKey("RIGHT") and options[index + 1] or nil
@@ -129,7 +139,7 @@ return function(ui)
 
 	-- A choice from a list. UP and DOWN change it when it has the focus, also while the list is closed.
 	---@param id string
-	---@param options { id: string, label: string }[]
+	---@param options { id: string, label: string, tooltip: fun(target: Tooltip)? }[] The closed list has the tooltip of what is selected
 	---@param selected string?
 	---@param props { placeholder: string? }?
 	---@return string? selected
@@ -137,7 +147,9 @@ return function(ui)
 		props = props or { }
 		local state = ui.getState(id)
 		local index = getIndex(options, selected)
-		props.padding, props.gap, props.background, props.border = "md", "md", "field", "border"
+		props.padding = props.padding or "md"
+		props.gap, props.background, props.border = "md", "field", "border"
+		props.tooltip = props.tooltip or index and options[index].tooltip
 		if ui.clickable(id, props, function()
 			ui.text(index and options[index].label or props.placeholder or "", { min = 40, grow = 1, colour = props.disabled and "disabled" or not index and "quiet" or "text" })
 			ui.icon(state.isOpen and "up" or "down", { colour = props.disabled and "disabled" or "quiet" })
@@ -163,7 +175,7 @@ return function(ui)
 			local isDismissed = ui.popup(id .. " list", { anchor = id, isBlocking = true, matchWidth = true, padding = "xs" }, function()
 				for optionIndex, option in ipairs(options) do
 					local optionId = id .. " option " .. option.id
-					if ui.clickable(optionId, { padding = "sm", canFocus = false, background = optionIndex == state.marked and "selected" or nil }, function()
+					if ui.clickable(optionId, { padding = "sm", canFocus = false, tooltip = option.tooltip, background = optionIndex == state.marked and "selected" or nil }, function()
 						ui.text(option.label, { grow = 1, min = 40 })
 					end) then
 						selected = option.id
@@ -227,7 +239,7 @@ return function(ui)
 		props.padding, props.gap = props.padding or "sm", "sm"
 		local clicked = ui.clickable(id, props, function()
 			ui.icon(isOpen and "down" or "right", { colour = "quiet" })
-			ui.text(label, { style = "strong", grow = 1, min = 60 })
+			ui.text(label, { style = "strong", grow = 1, min = 60, colour = props.colour })
 			if props.note then
 				ui.text(props.note, { colour = "quiet" })
 			end
@@ -236,6 +248,35 @@ return function(ui)
 			return not isOpen
 		end
 		return isOpen
+	end
+
+	-- A message of one or more lines, with a stripe next to all of it, so that several of them can be told apart
+	---@param text string
+	---@param props { colour: string? }? Of the stripe
+	function ui.notice(text, props)
+		ui.row({ gap = "md" }, function()
+			ui.fill({ width = theme.stripe, colour = props and props.colour or "accent" })
+			ui.text(text, { style = "small", wrap = true, grow = 1, min = 40 })
+		end)
+	end
+
+	-- An edge that can be moved: a line, with a few dots in the middle that show it
+	local function addHandle(id, props)
+		if ui.isPressed(id) or ui.isHovered(id) then
+			launch.uiCursor.set("resize")
+		end
+		ui.clickable(id, { width = props.width, reach = props.reach, stretch = true, ownKeys = true, hoverBackground = false, hint = props.hint, hintAtCursor = true }, function()
+			local node = ui.add({ grow = 1, stretch = true })
+			node.measure = function() return 0, 0 end
+			node.draw = function(x, y, width, height)
+				SetDrawColor(unpack(theme.colour[(ui.isPressed(id) or ui.isHovered(id)) and "accent" or props.colour]))
+				DrawImage(nil, x, y, width, height)
+				SetDrawColor(unpack(theme.colour.border))
+				for dot = -2, 2 do
+					DrawImage(nil, x + m_floor(width / 2) - 1, y + m_floor(height / 2) + dot * 6, 2, 2)
+				end
+			end
+		end)
 	end
 
 	-- A handle between two parts of a row, to share the space between them
@@ -250,10 +291,31 @@ return function(ui)
 		elseif ui.isFocused(id) then
 			fraction = m_max(0.25, m_min(0.75, fraction + (ui.takeKey("LEFT") and -0.05 or ui.takeKey("RIGHT") and 0.05 or 0)))
 		end
-		ui.clickable(id, { width = theme.space.md, stretch = true, ownKeys = true }, function()
-			ui.fill({ grow = 1, colour = ui.isPressed(id) and "accent" or "page" })
-		end)
+		addHandle(id, { width = theme.space.md, colour = "page" })
 		return fraction
+	end
+
+	-- The right edge of a part of the window, to change the width of that part. A double click gives it its smallest width again.
+	---@param id string
+	---@param width number
+	---@param props { min: number, max: number }
+	---@return number width
+	function ui.resizer(id, width, props)
+		local state, cursorX = ui.getState(id), (ui.getCursor())
+		if ui.isDoubleClicked(id) then
+			state.grabbed, width = nil, props.min
+		elseif ui.isPressed(id) then
+			state.grabbed = state.grabbed or width - cursorX
+			width = state.grabbed + cursorX
+		else
+			state.grabbed = nil
+			if ui.isFocused(id) then
+				local step = ui.takeKey("LEFT") and -1 or ui.takeKey("RIGHT") and 1 or 0
+				width = width + step * theme.space.lg
+			end
+		end
+		addHandle(id, { width = theme.frame, reach = theme.reach, colour = "frame", hint = "Drag to change the width, double-click to undo it" })
+		return m_floor(m_max(props.min, m_min(width, props.max)))
 	end
 
 	-- Rows with the same columns. Columns with hideBelow are left out when the table is narrower than that.

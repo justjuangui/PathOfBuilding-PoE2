@@ -16,6 +16,10 @@ local t_insert = table.insert
 local theme = LoadModule("Next/UI/Theme")
 local layout = LoadModule("Next/UI/Layout")
 
+-- Each screen has its own controls, but there is one cursor
+launch.uiCursor = launch.uiCursor or LoadModule("Next/UI/Cursor")
+local cursor = launch.uiCursor
+
 ---@class Ui
 local ui = { theme = theme }
 
@@ -30,6 +34,7 @@ local focused, showsFocus
 local pressed, released -- the control that the mouse went down on: { id, x, y, isDrag }
 local hovered = { }
 local layer, drawCount = 0, 0
+local tooltip -- what to show next to a control: { id, fill }
 
 local function setColour(name)
 	SetDrawColor(unpack(theme.colour[name]))
@@ -47,7 +52,7 @@ local function getTextWidth(style, text)
 	end
 	return cache[text]
 end
-ui.getTextWidth = getTextWidth
+ui.getTextWidth = getTextWidth -- for the controls
 
 local wrapped = { }
 local function wrapText(style, text, width)
@@ -79,7 +84,9 @@ local function fitText(style, text, width)
 	if not wrapped[key] then
 		local short = text
 		while #short > 0 and getTextWidth(style, short .. "...") > width do
-			short = short:sub(1, -2)
+			-- A colour code goes as a whole, or the rest of it would be shown
+			local withoutCode = short:gsub("%^x%x%x%x%x%x%x$", ""):gsub("%^%d$", "")
+			short = withoutCode ~= short and withoutCode or short:sub(1, -2)
 		end
 		wrapped[key] = short .. "..."
 	end
@@ -138,6 +145,10 @@ local function container(direction, props, content)
 	stack[#stack + 1] = node
 	content()
 	stack[#stack] = nil
+	local last = node.children[#node.children]
+	if last and last.isSeparator and last.kind ~= "frame" then
+		node.children[#node.children] = nil -- nothing comes after it
+	end
 	return node
 end
 
@@ -207,6 +218,33 @@ function ui.usesEscape()
 	return getBlocking() ~= nil or pressed ~= nil and pressed.isDrag or focused ~= nil and areas[focused] ~= nil and areas[focused].isText or false
 end
 
+-- Two arrows, in white over a slightly larger black, so that they can be seen on everything
+local function drawCursor()
+	SetDrawLayer(nil, 100)
+	for _, look in ipairs({ { colour = "outline", size = 2 }, { colour = "text", size = 0 } }) do
+		local size = look.size
+		setColour(look.colour)
+		for _, side in ipairs({ -1, 1 }) do
+			local tip, back = cursorX + side * (12 + size * 1.5), cursorX + side * (5 - size / 2)
+			DrawImageQuad(nil, tip, cursorY, back, cursorY - 6 - size, back, cursorY + 6 + size, tip, cursorY)
+		end
+		DrawImage(nil, cursorX - 6, cursorY - 1 - size / 2, 12, 2 + size)
+	end
+	SetDrawLayer(nil, 0)
+end
+
+-- For a screen that shares the window with something else
+
+---@return boolean needsKeys Something here is used with the keyboard. A control that was only clicked doesn't count.
+function ui.needsKeys()
+	return getBlocking() ~= nil or focused ~= nil and areas[focused] ~= nil and (areas[focused].isText or showsFocus) or false
+end
+
+---@return boolean needsMouse The mouse belongs to this screen wherever it is, because it holds something or has a list open
+function ui.needsMouse()
+	return getBlocking() ~= nil or pressed ~= nil
+end
+
 -- Works out what was clicked, dragged and typed since the previous frame
 local function readEvents(inputEvents)
 	input = { keys = { }, text = { }, wheel = 0 }
@@ -260,7 +298,7 @@ function ui.begin(inputEvents)
 			focused = nil
 		end
 	end
-	popups = { }
+	popups, tooltip = { }, nil
 	stack = { { direction = "column", children = { }, gap = 0, padding = 0 } }
 end
 
@@ -299,6 +337,7 @@ function ui.list(id, props, count, rowHeight, drawRow)
 end
 
 -- wrap: continue on more lines instead of shortening the text. align: "right" for numbers.
+-- hasDetails: marks it with a dotted line below, because there is more to see when the cursor is on it.
 ---@param text string
 function ui.text(text, props)
 	local node = add(props or { })
@@ -315,7 +354,14 @@ function ui.text(text, props)
 		local lines = node.wrap and wrapText(style, text, width) or { fitText(style, text, width) }
 		for index, line in ipairs(lines) do
 			local left = node.align == "right" and x + width - getTextWidth(style, line) or x
-			DrawString(left, y + (index - 1) * lineHeight, "LEFT", style.size, style.font, line)
+			local top = y + (index - 1) * lineHeight
+			DrawString(left, top, "LEFT", style.size, style.font, line)
+			if node.hasDetails then
+				setColour("details")
+				for dot = 0, getTextWidth(style, line) - 1, theme.dot * 2 do
+					DrawImage(nil, left + dot, top + style.size, theme.dot, 1)
+				end
+			end
 		end
 	end
 end
@@ -338,13 +384,27 @@ function ui.space(props)
 	node.draw = function() end
 end
 
--- A line between two parts of a column
-function ui.divider()
-	local node = add({ })
-	node.measure = function() return 0, 1 end
+-- A line between two parts of a column, or of a row, with some space around it.
+-- Two of them in a row are one, and there is none before the first thing or after the last. Only the frame can also be there, as the edge of a part.
+---@param kind "line"|"group"|"frame"? From the theme
+function ui.separator(kind)
+	local parent = stack[#stack]
+	local previous = parent.children[#parent.children]
+	if previous and previous.isSeparator or not previous and kind ~= "frame" then
+		return
+	end
+	local look = theme.separators[kind or "line"]
+	local space, isUpright = theme.space[look.space], parent.direction == "row"
+	local size = look.size + space * 2
+	local node = add({ isSeparator = true, kind = kind, width = isUpright and size or nil, stretch = isUpright })
+	node.measure = function() return isUpright and size or 0, isUpright and 0 or size end
 	node.draw = function(x, y, width, height)
-		setColour("border")
-		DrawImage(nil, x, y, width, height)
+		setColour(look.colour)
+		if isUpright then
+			DrawImage(nil, x + space, y, look.size, height)
+		else
+			DrawImage(nil, x, y + space, width, look.size)
+		end
 	end
 end
 
@@ -363,32 +423,40 @@ function ui.bar(fraction, props)
 end
 
 -- An area that can be clicked, with any content
+-- reach: pixels to the left of it that belong to it as well, for something too narrow to hit.
+-- hintAtCursor: for something so large that a hint next to it would be far away.
 -- disabled: can't be used. mark: "before" or "after", to show where a dragged control goes. hint: explains it when the cursor stays on it. canFocus: false when the keyboard has another way to it.
+-- tooltip: fills a Tooltip of PoB, for what needs more than a hint. It is shown at once, also when the control is disabled.
 ---@param id string
 ---@return boolean clicked By the mouse, or with ENTER or SPACE when it has the focus
+---@return { x: number, y: number, w: number, h: number }? hoveredArea Where it is, while the cursor is on it
 function ui.clickable(id, props, content)
 	props.control = id
 	props.canFocus = props.canFocus ~= false and not props.disabled
 	props.hovered = not props.disabled and ui.isHovered(id) and not (pressed and pressed.isDrag)
 	container(props.direction or "row", props, content)
-	if props.hint and ui.isHovered(id) and not pressed then
+	local hoveredArea = ui.isHovered(id) and areas[id] or nil
+	if props.tooltip and hoveredArea then
+		tooltip = { id = id, fill = props.tooltip }
+	end
+	if props.hint and hoveredArea and not pressed then
 		if hovered.id ~= id then
 			hovered = { id = id, since = GetTime() }
 		elseif GetTime() - hovered.since > theme.hintDelay then
-			ui.popup("hint", { anchor = id, isHint = true, max = 360, padding = "md" }, function()
+			ui.popup("hint", { anchor = id, atCursor = props.hintAtCursor, isHint = true, max = 360, padding = "md" }, function()
 				ui.text(props.hint, { style = "small", wrap = true })
 			end)
 		end
 		hovered.isCurrent = true
 	end
 	if props.disabled then
-		return false
+		return false, hoveredArea
 	end
 	if focused == id and props.canFocus and not props.ownKeys and (ui.takeKey("RETURN") or input.text[1] == " ") then
 		input.text = { }
-		return true
+		return true, hoveredArea
 	end
-	return input.clicked == id
+	return input.clicked == id, hoveredArea
 end
 
 ---@param id string
@@ -458,7 +526,7 @@ end
 local function remember(id, node, x, top, height, scrollNode)
 	drawCount = drawCount + 1
 	nextAreas[id] = {
-		x = x, y = top, w = node.w, h = height, layer = layer, order = drawCount,
+		x = x - (node.reach or 0), y = top, w = node.w + (node.reach or 0), h = height, layer = layer, order = drawCount,
 		isControl = node.control ~= nil, isDisabled = node.disabled, canFocus = node.canFocus, isText = node.isText,
 		-- Also kept for controls that are scrolled out of view, so that reveal can find them
 		contentY = scrollNode and node.y - scrollNode.y, fullHeight = node.h, scroll = scrollNode and scrollNode.scroll,
@@ -496,6 +564,7 @@ local function updateScroll(node, area)
 	return scroll, range > 0 and { id = barId, size = size, y = (node.h - size) * scroll.offset / range } or nil
 end
 
+-- above: over what the rest of PoB draws in the same place later.
 -- clip is the visible part of the screen, and shift is how far the content has been scrolled
 local function draw(node, clip, shift, scrollNode)
 	local x, y = node.x, node.y - shift
@@ -506,6 +575,9 @@ local function draw(node, clip, shift, scrollNode)
 	end
 	if bottom <= top then
 		return
+	end
+	if node.above then
+		SetDrawLayer(nil, layer * 10 + 1)
 	end
 	local background = node.background
 	if node.hovered and not node.selected and node.hoverBackground ~= false then
@@ -558,6 +630,9 @@ local function draw(node, clip, shift, scrollNode)
 		setColour("focus")
 		drawOutline(x - clip.x, y - clip.y, node.w, node.h, 2)
 	end
+	if node.above then
+		SetDrawLayer(nil, layer * 10)
+	end
 end
 
 -- Below its anchor, or above it when there is more space. Never outside of the screen.
@@ -585,6 +660,23 @@ local function placePopup(popup, viewPort)
 	popup.x, popup.y, popup.w, popup.h = x, y, width, height
 end
 
+local tooltipBox, tooltipOwner
+local function drawTooltip(viewPort)
+	local area = tooltip and nextAreas[tooltip.id]
+	if not area then
+		return
+	end
+	tooltipBox = tooltipBox or new("Tooltip"):Tooltip()
+	if tooltipOwner ~= tooltip.id then
+		tooltipOwner = tooltip.id
+		tooltipBox:Clear(true)
+	end
+	tooltip.fill(tooltipBox)
+	SetDrawLayer(nil, 100)
+	tooltipBox:Draw(area.x, area.y, area.w, area.h, viewPort)
+	SetDrawLayer(nil, 0)
+end
+
 -- TAB goes through the controls in the order they are drawn
 local function moveFocus()
 	local isBack = IsKeyDown("SHIFT")
@@ -608,9 +700,11 @@ local function moveFocus()
 end
 
 ---@param viewPort { x: number, y: number, width: number, height: number }
+---@param popupViewPort { x: number, y: number, width: number, height: number }? Where popups can go, for a screen that is only a part of the window
 ---@return table root The finished layout
 ---@return table[] popups The same for each popup
-function ui.finish(viewPort)
+function ui.finish(viewPort, popupViewPort)
+	popupViewPort = popupViewPort or viewPort
 	local root = stack[1]
 	root.children[1].fill = true
 	layout.run(root, viewPort.x, viewPort.y, viewPort.width, viewPort.height)
@@ -618,6 +712,8 @@ function ui.finish(viewPort)
 	local clip = { x = viewPort.x, y = viewPort.y, w = viewPort.width, h = viewPort.height }
 	SetViewport(clip.x, clip.y, clip.w, clip.h)
 	draw(root, clip, 0)
+	clip = { x = popupViewPort.x, y = popupViewPort.y, w = popupViewPort.width, h = popupViewPort.height }
+	SetViewport(clip.x, clip.y, clip.w, clip.h)
 	local roots = { }
 	for index, popup in ipairs(popups) do
 		popup.layer = index
@@ -627,7 +723,7 @@ function ui.finish(viewPort)
 			setColour("shade")
 			DrawImage(nil, 0, 0, clip.w, clip.h)
 		end
-		placePopup(popup, viewPort)
+		placePopup(popup, popupViewPort)
 		popup.root.background = popup.root.background or "popup"
 		popup.root.border = popup.root.border or "border"
 		draw(popup.root, clip, 0)
@@ -635,6 +731,10 @@ function ui.finish(viewPort)
 	end
 	SetDrawLayer(nil, 0)
 	SetViewport()
+	drawTooltip(popupViewPort)
+	if cursor.shape then
+		drawCursor()
+	end
 	shownPopups = popups
 	if ui.takeKey("TAB") then
 		moveFocus()
