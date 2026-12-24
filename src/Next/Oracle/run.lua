@@ -23,6 +23,7 @@ arg = { }
 
 dofile("HeadlessWrapper.lua")
 assert(newBuild, "PoB failed to start")
+__mainObject__.main.disableDevAutoSave = true -- developer mode saves a build by itself when another one is opened
 
 local engine = LoadModule("Next/Engine/Instance")
 local snapshot = LoadModule("Next/Oracle/Snapshot")

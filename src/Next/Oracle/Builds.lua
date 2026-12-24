@@ -222,8 +222,10 @@ function builds.fromFile(path)
 	local file = assert(io.open(path, "r"))
 	local xml = file:read("*a")
 	file:close()
-	loadBuildFromXML(xml, "Oracle")
-	assert(build.calcsTab and build.calcsTab.mainOutput, "build did not load: " .. path)
+	-- Converts a build of an older version of the game, which PoB would ask about before it loads anything
+	main:SetMode("BUILD", false, "Oracle", xml, true)
+	runCallback("OnFrame")
+	assert(build.targetVersion and build.calcsTab and build.calcsTab.mainOutput and not main.popups[1], "build did not load: " .. path)
 end
 
 return builds
