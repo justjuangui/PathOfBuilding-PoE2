@@ -63,6 +63,11 @@ local function isSelfCast(actor)
 	return gem and gem.selfCast
 end
 
+local function getPerCharge(env, mod)
+	local most = env.itemModDB.multipliers[mod.flask .. "MaxCharges"] or 0
+	return m_min(env.modDB:Override(nil, mod.override) or most, most) * data.gameConstants[mod.perCharge]
+end
+
 steps.buffs = inCombat(function(env, actor, modDB, output)
 	for _, buff in ipairs(rules.miscBuffs) do
 		if modDB:Flag(nil, buff.flag) and (not buff.isForSelfCast or isSelfCast(actor)) then
@@ -71,7 +76,7 @@ steps.buffs = inCombat(function(env, actor, modDB, output)
 			end
 			local effect = not buff.isFixed and getEffect(modDB, buff.effect) or 1
 			for _, mod in ipairs(buff.mods) do
-				local value = mod[3]
+				local value = mod.perCharge and getPerCharge(env, mod) or mod[3]
 				if mod.scales then
 					-- Rounded before it is multiplied, for what is two or minus one times something else
 					value = (mod.isExact and value * effect or m_floor(value * effect)) * (mod.times or 1)

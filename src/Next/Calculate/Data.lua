@@ -68,6 +68,7 @@ data.wornSlots = { "Helmet", "Body Armour", "Gloves", "Boots" }
 data.usedSkills = {
 	{ type = "Movement", condition = "UsedMovementSkillRecently" },
 	{ type = "Vaal", condition = "UsedVaalSkillRecently" },
+	{ type = "CanGainGlory", condition = "UsedGlorySkillInPast20Sec" },
 	{ type = "Channel", condition = "Channelling" },
 }
 
@@ -95,6 +96,7 @@ data.shrines = {
 
 -- Buffs that aren't from a skill. effect: another modifier for how strong it is. isFixed: nothing makes it stronger.
 -- mods: scales: with the effect of the buff, rounded unless isExact, and then multiplied with times. flag: what it is limited to
+-- perCharge: which value of data.gameConstants it is for each charge that a flask used. flask: its slot. override: how many it used, if not all
 data.miscBuffs = {
 	-- The description says "and similar stats", so it may apply to more than this
 	{ flag = "Onslaught", source = "Onslaught", effect = "OnslaughtEffect", mods = {
@@ -110,6 +112,7 @@ data.miscBuffs = {
 	} },
 	{ flag = "Mysticism", source = "Mysticism", effect = "MysticismEffect", mods = { { "Damage", "MORE", 15, scales = true, flag = "Spell" }, { "SpellCostESInsteadOfMana", "FLAG", true } } },
 	{ flag = "ChaoticMight", source = "Chaotic Might", mods = { { "PhysicalDamageGainAsChaos", "BASE", 30, scales = true } } },
+	{ flag = "Bloodwell", source = "Bloodwell", mods = { { "DamageGainAsPhysical", "BASE", scales = true, perCharge = "BloodwellMagnitudePerChargesMultiplier", flask = "ManaFlask2", override = "BloodwellChargesConsumed" } } },
 	{ flag = "Adrenaline", source = "Adrenaline", mods = {
 		{ "Damage", "INC", 100, scales = true }, { "Speed", "INC", 25, scales = true, flag = "Attack" }, { "Speed", "INC", 25, scales = true, flag = "Cast" },
 		{ "MovementSpeed", "INC", 25, scales = true }, { "PhysicalDamageReduction", "BASE", 10, scales = true },
@@ -193,9 +196,10 @@ data.requirements = {
 }
 
 -- Life and mana that flasks restore. guard: a flask can also give guard for part of it
+-- withoutEffect: the condition instead, for a flask that can be used but restores none of it
 data.flaskPools = {
 	{ id = "life", name = "Life", unless = "CannotRecoverLifeOutsideLeech" },
-	{ id = "mana", name = "Mana" },
+	{ id = "mana", name = "Mana", withoutEffect = "UsedManaFlaskInPast8Sec" },
 }
 
 -- Modifiers of an aura that also apply to your totems, besides resistances

@@ -270,6 +270,28 @@ describe("Buffs setup", function()
 			tryMods({ { }, { { "Flask" .. name .. "Recovery", "INC", 20 }, { "Flask" .. name .. "Recovery", "MORE", 10 } }, { { "FlaskDuration", "INC", 15 } }, { flag("CannotRecoverLifeOutsideLeech") }, { flag("FlasksDoNotApplyToPlayer") } }, { }, { { "GuardFrom" .. name .. "FlaskRecovery", "BASE", 12 } })
 		end
 	end)
+	it("a flask that restores nothing, and Bloodwell", function()
+		local function consumed(count) return { "BloodwellChargesConsumed", "OVERRIDE", count } end
+		local lists = { { }, { { "BuffEffectOnSelf", "INC", 28 } }, { consumed(0) }, { consumed(7) }, { consumed(9999) }, { flag("FlasksDoNotApplyToPlayer") }, { flag("CannotRecoverLifeOutsideLeech") } }
+		for _, name in ipairs({ "UsingFlask", "UsingManaFlask", "UsingAnemicFlask", "UsedManaFlaskInPast8Sec", "UsingLifeFlask" }) do
+			table.insert(lists, { { "Damage", "INC", 10, { type = "Condition", var = name } } })
+		end
+		for _, withLife in ipairs({ false, true }) do
+			newBuild()
+			useSpell()
+			tryMods({ { flag("Bloodwell") }, { flag("Bloodwell"), consumed(7) } }) -- without a flask
+			equip("Rarity: UNIQUE\nCradle of Blood\nAnemic Flask\nNo Mana Recovery\n300% increased maximum Charges\nConsumes all charges when used to grant Bloodwell for 10 seconds", "Flask 2")
+			build.itemsTab.activeItemSet["Flask 2"].active = true
+			build.itemsTab.slots["Flask 2"].active = true
+			if withLife then
+				equip("Rarity: MAGIC\nUltimate Life Flask\n30% increased Amount Recovered", "Flask 1")
+				build.itemsTab.activeItemSet["Flask 1"].active = true
+				build.itemsTab.slots["Flask 1"].active = true
+			end
+			tryMods(lists)
+			tryMods({ { flag("Bloodwell") }, { flag("Bloodwell"), flag("ManaFlaskEffectNotRemoved") } })
+		end
+	end)
 	it("bonuses of flasks", function()
 		for _, use in ipairs({ useSpell, useMinion }) do
 			newBuild()

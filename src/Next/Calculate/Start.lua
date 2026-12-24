@@ -98,8 +98,8 @@ function steps.abyssalWasting(env)
 	if enemyDB:Flag(env.player.mainSkill.skillCfg, "AbyssalWasted") then
 		for _, implied in ipairs(modDB:List(nil, "AbyssalWastingImpliesCondition")) do
 			local target = implied.applyToEnemy and enemyDB or modDB
-			target:NewMod(implied.condition, "FLAG", true)
-			target:NewMod(s_format("Condition:%s", implied.condition), "FLAG", true)
+			target:NewMod(implied.condition, "FLAG", true, "Abyssal Wasting")
+			target:NewMod(s_format("Condition:%s", implied.condition), "FLAG", true, "Abyssal Wasting")
 		end
 	end
 end

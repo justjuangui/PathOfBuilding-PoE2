@@ -89,7 +89,7 @@ describe("Actors", function()
 	end)
 	it("what was done recently", function()
 		local ids = { "Whirling Assault", "WhirlingAssaultPlayer" }
-		for _, change in ipairs({ { }, { flags = { "trap" } }, { flags = { "mine" } }, { flags = { "totem" } }, { flags = { "fakeHit" } }, { flags = { "duration", "minion" } }, { types = { "Vaal", "Movement", "Channel" } }, { data = { triggered = true } }, { types = { "Bear" } }, { types = { "Wolf" } }, { types = { "Wyvern" } } }) do
+		for _, change in ipairs({ { }, { flags = { "trap" } }, { flags = { "mine" } }, { flags = { "totem" } }, { flags = { "fakeHit" } }, { flags = { "duration", "minion" } }, { types = { "Vaal", "Movement", "Channel", "CanGainGlory" } }, { data = { triggered = true } }, { types = { "Bear" } }, { types = { "Wolf" } }, { types = { "Wyvern" } } }) do
 			for _, spell in ipairs({ false, true }) do
 				newBuild()
 				if not spell then

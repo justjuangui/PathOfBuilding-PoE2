@@ -21,7 +21,8 @@ steps.sequentialProjectiles = createStep(function(env, actor, skill)
 	end
 	local repeats = modList:Sum("BASE", cfg, "BarrageRepeats")
 	if repeats > 0 then
-		modList:NewMod("DPS", "MORE", (1 + repeats) * calcLib.mod(modList, cfg, "BarrageRepeatDamage"), "Barrage Repeats")
+		-- The first attack deals full damage, and is counted already
+		modList:NewMod("DPS", "MORE", repeats * calcLib.mod(modList, cfg, "BarrageRepeatDamage") * 100, "Barrage Repeats")
 		return
 	end
 	local projectiles = modList:Sum("BASE", cfg, "ProjectileCount") + 2 * modList:Sum("BASE", cfg, "TwoAdditionalProjectilesChance") / 100 + modList:Sum("BASE", cfg, "SurpassingProjectileChance") / 100

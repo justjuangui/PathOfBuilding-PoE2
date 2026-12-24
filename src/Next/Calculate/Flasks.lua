@@ -165,11 +165,15 @@ local function startFlasks(env)
 	local modDB = env.modDB
 	local pass = { buffs = { }, minionBuffs = { }, conditions = { }, order = inSlotOrder(env.flasks, env.itemSlotIndex) }
 	for _, item in ipairs(pass.order) do
-		pass.conditions.UsingFlask = true
-		pass.conditions[getCondition(item)] = true
+		-- A mana flask without recovery is used, but never active
+		local isActive = item.flaskData.manaTotal ~= 0
+		if isActive then
+			pass.conditions.UsingFlask = true
+			pass.conditions[getCondition(item)] = true
+		end
 		for _, pool in ipairs(rules.flaskPools) do
 			if canRestore(modDB, item, pool) then
-				pass.conditions["Using" .. pool.name .. "Flask"] = true
+				pass.conditions[not isActive and pool.withoutEffect or "Using" .. pool.name .. "Flask"] = true
 			end
 		end
 	end
