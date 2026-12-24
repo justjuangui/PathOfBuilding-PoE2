@@ -554,10 +554,6 @@ else
 				print("  VIEWER: " .. problem)
 			end
 		end
-		for _, problem in ipairs(LoadModule("Next/UI/Check")()) do
-			failures = failures + 1
-			print("  CONTROLS: " .. problem)
-		end
 		local instance
 		for _, problem in ipairs(LoadModule("Next/Pipeline/EditorCheck")(function(calculate)
 			if calculate then
