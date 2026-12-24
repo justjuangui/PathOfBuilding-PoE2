@@ -3,6 +3,7 @@
 --
 -- Module: Launch Next
 -- Starts PoB as usual and adds the tools under Next. In a build, press CTRL+F8 for its calculation pipeline, or CTRL+F9 for the controls.
+-- The side bar is the new one. CTRL+F6 changes to the current one and back.
 -- The heat map and the power report of the tree get their numbers from the new engine. CTRL+F7 changes to the current one and back.
 --
 LoadModule("Launch")
@@ -119,6 +120,7 @@ local function open(key)
 	end
 end
 
+local sidebar
 local heatMap
 local function getHeatMap()
 	local class = common and common.classes and common.classes.CalcsTab
@@ -155,6 +157,10 @@ local function drawFrame(self)
 		close()
 		wipeTable(inputEvents)
 		getHeatMap()
+		if getBuild() then
+			sidebar = sidebar or LoadModule("Next/Screens/Sidebar")
+			sidebar.update(getBuild())
+		end
 		onFrame(self)
 		local current = not self.promptMsg and getBuild()
 		if current then
@@ -198,6 +204,8 @@ function launch:OnKeyDown(key, doubleClick)
 		else
 			open(key)
 		end
+	elseif key == "F6" and IsKeyDown("CTRL") and not view and not self.promptMsg and sidebar then
+		sidebar.isOn = not sidebar.isOn
 	elseif key == "F7" and IsKeyDown("CTRL") and not view and not self.promptMsg and getBuild() and heatMap then
 		heatMap.isOn = not heatMap.isOn
 		getBuild().calcsTab.powerBuildFlag = true

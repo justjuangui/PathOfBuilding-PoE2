@@ -19,8 +19,9 @@ cd runtime
 | CTRL+F7 | Changes the engine of the heat map on the tree, between the new one and the current one. Turn on "Show Node Power" first |
 | CTRL+F8 | The calculation pipeline: what runs, in which order, how long it takes, and an editor for the order |
 | CTRL+F9 | The new controls, in every state |
+| CTRL+F6 | Changes the side bar, between the new one and the current one. Drag the line next to it to make it wider, or double-click that to undo it |
 
-Everything else in PoB still uses the current engine. Developer mode saves the open build by itself, so use a copy of a build that matters.
+Everything else in PoB still uses the current engine and controls. Developer mode saves the open build by itself, so use a copy of a build that matters.
 
 To compare the new engine with the current one for a build, with Python on Windows. It ends with the number of values that are different:
 
@@ -164,9 +165,35 @@ None of them draw anything.
 Screens describe themselves again every frame, and keep their own values: `values.level = ui.numberInput("level", values.level, { min = 1, max = 40 })`.
 CTRL+F9 shows every control in every state (`UI/Gallery.lua`).
 
-- `Ui.lua`: frame, mouse, keyboard, focus, rows and columns, text, scrolling, long lists, popups and hints.
-- `Controls.lua`: button, checkbox, tabs, dropdown, slider, section, splitter, table, dialog and icons. `TextInput.lua`: text and numbers.
+A control brings its look and its behaviour. A screen says what it wants and gets the new value back: `width = ui.resizer("edge", width, { min = 312, max = 560 })`
+has the line, the grip, the cursor, dragging, the keyboard and the hint. A screen doesn't measure text, draw, or ask where the mouse is.
+
+### Screens
+
+`Screens/` has the parts of PoB that have been rebuilt with these controls. Each one is split in three:
+
+| File | Knows | Does not know |
+| --- | --- | --- |
+| `SidebarModel.lua` | What a build has to show, and what can be done with it, as plain data and functions | How anything looks |
+| `SidebarView.lua` | How to draw such a model, at any size | What a build is |
+| `Sidebar.lua` | How to put it in the place of the current one from outside: input, breakdowns, and the space of the tabs | What is in it |
+
+The model still reads the controls of the current side bar and uses them for every change, so both do the same. `Screens/Check.lua` uses each choice
+with the mouse and compares the saved build with the one that the current control leaves. Getting the data and
+the changes out of the current controls is the next step, and then only the model changes.
+
+To check the controls and the side bar, without a window and for any builds:
+
+```
+python src/Next/Oracle/run.py --screens "path/to/build.xml"
+```
+
+### Files
+
+- `Ui.lua`: frame, mouse, keyboard, focus, rows and columns, text, scrolling, long lists, separators, popups, hints, and the tooltips of PoB (`tooltip = function(target) ... end` on any control).
+- `Controls.lua`: button, checkbox, tabs, dropdown, slider, section, splitter, resizer, notice, table, dialog and icons. `TextInput.lua`: text and numbers.
 - `Theme.lua`: every size and colour. Screens use their names and no numbers of their own.
+- `Cursor.lua`: the cursor that all screens share.
 - `Layout.lua`: rows wrap or shrink when there is no space. `min`, `max` and `grow` say how. A screen can ask for the size of something in the last frame with `ui.getArea`.
 - TAB goes through the controls, ENTER and SPACE use them, and ESCAPE closes what is open before the screen itself.
 - `Check.lua` uses the controls with a mouse and a keyboard that it makes up, and `LayoutCheck.lua` finds overlaps at several window sizes. Neither needs a window.
