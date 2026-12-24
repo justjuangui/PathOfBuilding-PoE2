@@ -5,6 +5,14 @@ No existing file is changed. PoB only loads this folder when it is started with 
 
 This is an experiment to try and to compare, not something ready to merge.
 
+The UI and the engine don't need each other, so each one also has a branch of its own to review:
+
+| Branch | What is in it |
+| --- | --- |
+| `next/ui` | The controls and the side bar |
+| `next/engine` | The engine, its comparisons with the current one, and the heat map |
+| `next/architecture` | Both, and the pipeline viewer and editor, which uses both |
+
 ## Try it
 
 On Windows, from the root of the repository:
